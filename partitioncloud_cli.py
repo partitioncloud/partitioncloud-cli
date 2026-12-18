@@ -297,18 +297,19 @@ class Partition():
 
         attachments = []
         for row in table.find("tbody").find_all("tr"):
-            name, filetype, displayed, actions = row.find_all("td")
+            name, filetype, displayed, mpos, actions = row.find_all("td")
             link = actions.find("a")["href"]
             attachments.append({
                 "uuid": link.split("/")[-1].split(".")[0],
                 "ext": link.split(".")[-1],
                 "title": name.text.strip(),
-                "is_view": displayed.text.strip() != ""
+                "is_view": displayed.text.strip() != "",
+                "has_mpos": mpos.text.strip() != ""
             })
 
         return attachments
 
-    def post_attachment(self, filename, name, host, req_session, is_view=False):
+    def post_attachment(self, filename, name, host, req_session, is_view=False, mpos=None):
         ext = filename.split('.')[-1].lower()
         if ext not in ["mp3", "mid", "mscz"]:
             raise ValueError(f"Unsupported file type: {filename}")
@@ -318,13 +319,19 @@ class Partition():
         }
         if is_view:
             data["is-view"] = "on" # sufficient for the server
-
+        
         with open(filename, 'rb') as file:
+            files = {
+                "file": file
+            }
+            if mpos is not None:
+                files["mpos"] = open(mpos, 'rb')
+
             r = req_session.post(
                 f"{host}/partition/{self.id}/add-attachment",
                 params={"response": "json"},
                 data=data,
-                files={'file': file}
+                files=files
             )
 
         if r.headers.get("content-type", "").startswith("application/json"):
